@@ -117,6 +117,8 @@ const routeStyles = {
 };
 const routeDrawOrder = ['closed', 'idle', 'preview', 'available', 'submitted'];
 const routePortRadius = 5;
+const routeDrawDuration = 500;
+const letterStamps = { senior: 'Senior offer', offer: 'Offer', declined: 'Not this round' };
 const startStatus = ['Your move', 'Pick an available work sample, then answer its question to spend one turn.'];
 const previewHint = 'Hover over an available card to see what it opens and closes.';
 const previewLabels = { opens: 'Would open', closes: 'Would close' };
@@ -129,6 +131,13 @@ const rolesContainer = document.querySelector('#role-group');
 const requirements = document.querySelector('#requirements');
 const postingTitle = document.querySelector('#posting-title');
 const postingProgress = document.querySelector('#posting-progress');
+const letter = document.querySelector('#letter');
+const letterStamp = document.querySelector('#letter-stamp');
+const letterHeading = document.querySelector('#letter-heading');
+const letterBody = document.querySelector('#letter-body');
+const letterRoute = document.querySelector('#letter-route');
+const letterTip = document.querySelector('#letter-tip');
+const letterSwitch = document.querySelector('#letter-switch');
 const status = document.querySelector('#status');
 const desk = document.querySelector('#desk');
 const routePreview = document.querySelector('#route-preview');
@@ -148,6 +157,7 @@ let openSampleId = null;
 let hoveredSampleId = null;
 let renderedScenarioId = null;
 let routeAnimationFrame = 0;
+let routeDrawStartTime = -Infinity;
 
 function setStatus(title, detail, result = '') {
   document.querySelector('#status-title').textContent = title;
@@ -225,7 +235,38 @@ function getRouteState(source, target) {
   return sourceSkipped || targetDecided ? 'closed' : 'idle';
 }
 
-// Redraws itself every frame while a dashed route is showing, so its dashes move toward the next choice.
+// A curve is a cubic Bézier given as [startX, startY, control1X, control1Y, control2X, control2Y, endX, endY].
+function strokeCurve(context, curvePoints, style, dash, dashOffset) {
+  const [startX, startY, ...controlAndEndPoints] = curvePoints;
+  context.strokeStyle = style.color;
+  context.lineWidth = style.width;
+  context.setLineDash(dash);
+  context.lineDashOffset = dashOffset;
+  context.beginPath();
+  context.moveTo(startX, startY);
+  context.bezierCurveTo(...controlAndEndPoints);
+  context.stroke();
+}
+
+function getCurveLength(curvePoints) {
+  const [startX, startY, control1X, control1Y, control2X, control2Y, endX, endY] = curvePoints;
+  const segmentCount = 16;
+  let length = 0;
+  let previousX = startX;
+  let previousY = startY;
+  for (let segment = 1; segment <= segmentCount; segment++) {
+    const travelled = segment / segmentCount;
+    const remaining = 1 - travelled;
+    const x = remaining ** 3 * startX + 3 * remaining ** 2 * travelled * control1X + 3 * remaining * travelled ** 2 * control2X + travelled ** 3 * endX;
+    const y = remaining ** 3 * startY + 3 * remaining ** 2 * travelled * control1Y + 3 * remaining * travelled ** 2 * control2Y + travelled ** 3 * endY;
+    length += Math.hypot(x - previousX, y - previousY);
+    previousX = x;
+    previousY = y;
+  }
+  return length;
+}
+
+// Redraws itself every frame while a dashed or growing route is showing.
 function drawRoutes() {
   const context = canvas.getContext('2d');
   if (!context) return;
@@ -247,46 +288,49 @@ function drawRoutes() {
   const routes = Array.from(samples.values()).flatMap(sample => sample.from.map(source => ({ source, target: sample.id, state: getRouteState(source, sample.id) })));
   routes.sort((first, second) => routeDrawOrder.indexOf(first.state) - routeDrawOrder.indexOf(second.state));
 
+  const drawProgress = animated ? Math.min(1, (performance.now() - routeDrawStartTime) / routeDrawDuration) : 1;
+
   for (const { source, target, state } of routes) {
     const start = sampleButtons.get(source).getBoundingClientRect();
     const end = sampleButtons.get(target).getBoundingClientRect();
     const style = routeStyles[state];
     const dashLength = style.dash.reduce((total, segment) => total + segment, 0);
-    let startX, startY, endX, endY;
-
-    context.strokeStyle = style.color;
-    context.fillStyle = style.color;
-    context.lineWidth = style.width;
-    context.setLineDash(style.dash);
-    context.lineDashOffset = animated && dashLength ? -(performance.now() / 45) % dashLength : 0;
-    context.beginPath();
+    let curvePoints;
     if (vertical) {
-      startX = start.left - bounds.left + start.width / 2;
-      endX = end.left - bounds.left + end.width / 2;
-      startY = start.bottom - bounds.top;
-      endY = end.top - bounds.top;
+      const startX = start.left - bounds.left + start.width / 2;
+      const endX = end.left - bounds.left + end.width / 2;
+      const startY = start.bottom - bounds.top;
+      const endY = end.top - bounds.top;
       const middle = (startY + endY) / 2;
-      context.moveTo(startX, startY);
-      context.bezierCurveTo(startX, middle, endX, middle, endX, endY);
+      curvePoints = [startX, startY, startX, middle, endX, middle, endX, endY];
     } else {
-      startX = start.right - bounds.left;
-      endX = end.left - bounds.left;
-      startY = start.top - bounds.top + start.height / 2;
-      endY = end.top - bounds.top + end.height / 2;
+      const startX = start.right - bounds.left;
+      const endX = end.left - bounds.left;
+      const startY = start.top - bounds.top + start.height / 2;
+      const endY = end.top - bounds.top + end.height / 2;
       const middle = (startX + endX) / 2;
-      context.moveTo(startX, startY);
-      context.bezierCurveTo(middle, startY, middle, endY, endX, endY);
+      curvePoints = [startX, startY, middle, startY, middle, endY, endX, endY];
     }
-    context.stroke();
 
+    // The route just travelled grows from its source to its target instead of appearing at once.
+    const growing = drawProgress < 1 && state === 'submitted' && target === selectedSamples.at(-1);
+    if (growing) {
+      const curveLength = getCurveLength(curvePoints);
+      strokeCurve(context, curvePoints, routeStyles.idle, [], 0);
+      strokeCurve(context, curvePoints, style, [curveLength * drawProgress, curveLength], 0);
+    } else {
+      strokeCurve(context, curvePoints, style, style.dash, animated && dashLength ? -(performance.now() / 45) % dashLength : 0);
+    }
+
+    context.fillStyle = style.color;
     context.beginPath();
-    context.arc(startX, startY, routePortRadius, 0, Math.PI * 2);
-    context.arc(endX, endY, routePortRadius, 0, Math.PI * 2);
+    context.arc(curvePoints[0], curvePoints[1], routePortRadius, 0, Math.PI * 2);
+    context.arc(curvePoints[6], curvePoints[7], routePortRadius, 0, Math.PI * 2);
     context.fill();
   }
 
   cancelAnimationFrame(routeAnimationFrame);
-  if (animated && routes.some(route => routeStyles[route.state].dash.length > 0)) {
+  if (animated && (drawProgress < 1 || routes.some(route => routeStyles[route.state].dash.length > 0))) {
     routeAnimationFrame = requestAnimationFrame(drawRoutes);
   }
 }
@@ -419,6 +463,7 @@ function takeTurn(sample, option, byKeyboard) {
   sampleAnswers.set(sample.id, option);
   openSampleId = null;
   hoveredSampleId = null;
+  routeDrawStartTime = performance.now();
   render();
   announce('answer', {
     sample: sample.title,
@@ -428,7 +473,7 @@ function takeTurn(sample, option, byKeyboard) {
   });
 
   if (selectedSamples.length === stages.length) {
-    finishGame(byKeyboard);
+    finishGame();
     return;
   }
 
@@ -441,7 +486,53 @@ function takeTurn(sample, option, byKeyboard) {
   if (byKeyboard) document.querySelector('.sample[data-state="available"]').focus();
 }
 
-function finishGame(byKeyboard) {
+function showLetter(tier, missing) {
+  const otherRole = roles.find(role => role !== selectedRole);
+  let heading = selectedRole.title;
+  let body = 'Both work samples this role required were strong. We would like you to join the team.';
+  let tip = 'Make all four samples strong to earn a senior offer.';
+  if (tier === 'senior') {
+    heading = `Senior ${selectedRole.title}`;
+    body = 'Four strong work samples in four turns. We would like you to join at the senior level.';
+    tip = '';
+  } else if (tier === 'declined') {
+    const gaps = missing.map(id => `${samples.get(id).title} (${sampleAnswers.has(id) ? 'weak sample' : 'not submitted'})`).join(' and ');
+    body = `We can’t make an offer this round. Still needed: ${gaps}.`;
+    tip = 'Read the job posting and preview each card before you spend a turn.';
+  }
+
+  letter.dataset.tier = tier;
+  letterStamp.textContent = letterStamps[tier];
+  letterHeading.textContent = heading;
+  letterBody.textContent = body;
+  letterTip.textContent = tip;
+  letterSwitch.textContent = `Try ${otherRole.title}`;
+  letterRoute.replaceChildren(...selectedSamples.map(id => {
+    const answer = sampleAnswers.get(id);
+    const item = document.createElement('li');
+    const title = document.createElement('strong');
+    const quality = document.createElement('span');
+    const note = document.createElement('span');
+    title.textContent = samples.get(id).title;
+    quality.className = 'letter-quality';
+    quality.dataset.quality = answer.strong ? 'strong' : 'weak';
+    quality.textContent = answer.strong ? 'Strong' : 'Weak';
+    note.className = 'letter-note';
+    note.textContent = `“${answer.reaction}”`;
+    item.append(title, quality);
+    if (selectedRole.requires.includes(id)) {
+      const required = document.createElement('span');
+      required.className = 'letter-required';
+      required.textContent = 'Required';
+      item.append(required);
+    }
+    item.append(note);
+    return item;
+  }));
+  letter.showModal();
+}
+
+function finishGame() {
   const missing = selectedRole.requires.filter(id => !sampleAnswers.get(id)?.strong);
   const allStrong = selectedSamples.every(id => sampleAnswers.get(id).strong);
   let tier = 'offer';
@@ -456,7 +547,7 @@ function finishGame(byKeyboard) {
     setStatus('Offer earned', `You completed the ${selectedRole.title} portfolio in four turns.`, 'offer');
   }
   announce('end', { tier, role: selectedRole.title });
-  if (byKeyboard) status.focus();
+  showLetter(tier, missing);
 }
 
 function restartGame() {
@@ -530,6 +621,16 @@ function createBoard() {
 
 createBoard();
 document.querySelector('#restart').addEventListener('click', restartGame);
+document.querySelector('#letter-close').addEventListener('click', () => letter.close());
+document.querySelector('#letter-replay').addEventListener('click', () => {
+  letter.close();
+  restartGame();
+});
+letterSwitch.addEventListener('click', () => {
+  letter.close();
+  selectedRole = roles.find(role => role !== selectedRole);
+  restartGame();
+});
 new ResizeObserver(drawRoutes).observe(board);
 narrowMap.addEventListener('change', drawRoutes);
 reducedMotion.addEventListener('change', drawRoutes);
