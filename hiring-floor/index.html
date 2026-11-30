@@ -1,0 +1,837 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Hiring Floor | AI Dev Game Night</title>
+<style>
+:root{
+  --bg:#0f1014;--panel:#17181e;--raised:#1d1e26;--line:#31323d;--text:#f6f4ff;--muted:#b3b1bf;
+  --accent:#c4b3ff;--earned:#a4efc2;--weak:#ffd48a;--missed:#ffb8ab;--blue:#9cc9ff;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 var(--sans)}
+button{font:inherit;color:inherit;cursor:pointer}
+.shell{max-width:1120px;margin:0 auto;padding:14px 16px 24px}
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+h1{font:600 28px/1.1 var(--serif);margin:0;letter-spacing:.2px}
+.tag{color:var(--muted);font-size:13px}
+.spacer{flex:1}
+.btn{background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:8px 14px}
+.btn:hover,.btn:focus-visible{border-color:var(--accent);outline:none}
+.btn.primary{background:#30254a;border-color:#a993ef;font-weight:600}
+.hud{display:grid;grid-template-columns:1fr auto auto;gap:10px;margin:12px 0 10px;align-items:stretch}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 4px}
+.brief-title{font-weight:600}
+.reqs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.req{display:inline-flex;align-items:center;gap:6px;border:1px dashed var(--line);border-radius:999px;padding:3px 10px;font-size:13px;color:var(--muted)}
+.req i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.req.done{border-style:solid;color:var(--text);background:#203529;border-color:#609f7c}
+.req.dead{border-style:solid;border-color:#a35d52;background:#33201d;color:var(--missed)}
+.clock{font:600 22px/1.1 var(--sans);font-variant-numeric:tabular-nums}
+.sub{font-size:12px;color:var(--muted)}
+.hearts{font-size:20px;letter-spacing:2px}
+.stage{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#0b0c10}
+canvas#game{display:block;width:100%;height:auto;touch-action:none;cursor:pointer}
+.status{display:flex;gap:12px;align-items:center;margin-top:10px}
+.status-text{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:46px}
+.status-text strong{color:var(--accent)}
+.keys{font-size:12px;color:var(--muted);text-align:right}
+kbd{background:var(--raised);border:1px solid var(--line);border-radius:4px;padding:0 5px;font:12px var(--sans)}
+.shortlist{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:13px}
+.shortlist span{background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:2px 8px}
+/* overlays */
+.overlay{position:absolute;inset:0;background:rgba(9,9,13,.82);display:flex;align-items:center;justify-content:center;padding:16px}
+.overlay[hidden]{display:none}
+.dialog{background:var(--panel);border:1px solid var(--line);border-radius:16px;max-width:640px;width:100%;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.5);max-height:100%;overflow:auto}
+.dialog h2{font:600 22px/1.2 var(--serif);margin:0 0 4px}
+.pillar-pill{display:inline-block;font-size:12px;border-radius:999px;padding:2px 10px;margin-bottom:10px;color:#111}
+.scenario{background:var(--raised);border-radius:10px;padding:10px 12px;margin:8px 0}
+.quote{border-left:3px solid var(--accent);padding:6px 12px;margin:10px 0;font-style:italic}
+.choices{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.choices .btn{flex:1;min-width:180px;padding:10px 14px;text-align:left}
+.verdict{font-weight:700;font-size:18px;margin:6px 0}
+.verdict.good{color:var(--earned)}.verdict.bad{color:var(--missed)}
+.start-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.looks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.look{background:var(--raised);border:2px solid var(--line);border-radius:12px;padding:4px;display:flex;flex-direction:column;align-items:center}
+.look[aria-pressed="true"]{border-color:var(--accent);background:#30254a}
+.look canvas{width:64px;height:64px}
+.briefs{display:flex;flex-direction:column;gap:8px}
+.brief{background:var(--raised);border:2px solid var(--line);border-radius:12px;padding:8px 12px;text-align:left}
+.brief[aria-pressed="true"]{border-color:var(--accent);background:#30254a}
+.brief small{color:var(--muted);display:block}
+.howto{color:var(--muted);font-size:13px;margin:12px 0 0;padding-left:18px}
+.howto li{margin:2px 0}
+input[type=text]{width:100%;background:var(--raised);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:7px 10px;font:inherit;margin-bottom:8px}
+footer{margin-top:14px;color:var(--muted);font-size:12px}
+footer a{color:var(--accent)}
+@media (max-width:760px){.hud{grid-template-columns:1fr 1fr}.hud .brief-card{grid-column:1/-1}.start-grid{grid-template-columns:1fr}.keys{display:none}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <h1>Hiring Floor</h1>
+    <span class="tag">Walk the AI Skills Map. Interview candidates. Make the hire before the day ends.</span>
+    <span class="spacer"></span>
+    <button class="btn" id="restart" type="button">Restart</button>
+  </header>
+
+  <section class="hud" aria-label="Game status">
+    <div class="card brief-card">
+      <p class="label">Hiring brief</p>
+      <div class="brief-title" id="brief-title">—</div>
+      <div class="reqs" id="reqs"></div>
+      <div class="shortlist" id="shortlist"></div>
+    </div>
+    <div class="card">
+      <p class="label">Clock</p>
+      <div class="clock" id="clock">9:00</div>
+      <div class="sub" id="clock-left">7h left · interview 60m · walk 30m</div>
+    </div>
+    <div class="card">
+      <p class="label">Credibility</p>
+      <div class="hearts" id="hearts" aria-live="polite">♥♥♥</div>
+      <div class="sub" id="calls">0 good calls</div>
+    </div>
+  </section>
+
+  <div class="stage" id="stage">
+    <canvas id="game" width="960" height="540" aria-label="Office floor map. Use arrow keys or click to move."></canvas>
+
+    <div class="overlay" id="start-overlay">
+      <div class="dialog" role="dialog" aria-labelledby="start-h">
+        <h2 id="start-h">You're the hiring manager</h2>
+        <p class="sub" style="margin:0 0 12px">The office floor is the AI Skills Map: four rooms, one per pillar. The corridors follow the map's connections.</p>
+        <div class="start-grid">
+          <div>
+            <p class="label">Your name</p>
+            <input type="text" id="player-name" maxlength="14" value="Manager" aria-label="Your name">
+            <p class="label">Pick your avatar</p>
+            <div class="looks" id="looks"></div>
+          </div>
+          <div>
+            <p class="label">Pick a hiring brief</p>
+            <div class="briefs" id="briefs"></div>
+          </div>
+        </div>
+        <ul class="howto">
+          <li><b>Move</b> with arrow keys / WASD, or click (tap) a spot.</li>
+          <li><b>Interview</b>: walk up to a candidate and press <kbd>E</kbd>, or click them. Read their answer, then <b>Advance</b> or <b>Pass</b>.</li>
+          <li><b>Doors are skill prerequisites</b>: make one good call in a room to unlock the routes leading out of it.</li>
+          <li>Interviews cost 60 min, crossing to another room costs 30 min. A bad call costs a heart.</li>
+          <li>Fill every required pillar with a strong hire, then make the offer at the <b>Offer desk</b> in Build &amp; Deploy before 4:00 pm.</li>
+        </ul>
+        <div class="choices"><button class="btn primary" id="start-btn" type="button">Start the hiring day →</button></div>
+      </div>
+    </div>
+
+    <div class="overlay" id="talk-overlay" hidden>
+      <div class="dialog" role="dialog" aria-labelledby="talk-h" id="talk-dialog"></div>
+    </div>
+  </div>
+
+  <div class="status">
+    <div class="status-text" id="status" role="status" aria-live="polite"><strong>Your move.</strong> Start in Shaping the Build. Talk to a candidate.</div>
+    <div class="keys"><kbd>←↑↓→</kbd> move · <kbd>E</kbd> talk<br><kbd>1</kbd> advance · <kbd>2</kbd> pass</div>
+  </div>
+
+  <footer>Map layout from the AI Dev Game Night “AI Skills: Four Pillars” board (Machine Cinema kit), keyed to the four DeepLearning.AI conference skill areas and inspired by <a href="https://www.deeplearning.ai/the-batch/the-ai-engineering-skills-map" target="_blank" rel="noopener">Andrew Ng’s AI Engineering Skills Map</a>. All candidates and scenarios are fictional. Built for AI Dev NYC Game Night, Nov 30 2026.</footer>
+</div>
+
+<script>
+'use strict';
+/* ================= DATA ================= */
+const TILE = 30, COLS = 32, ROWS = 18;
+const DAY_START = 9 * 60, DAY_END = 16 * 60, INTERVIEW = 60, WALK = 30;
+
+// Four Pillars board (05-ai-skills-four-pillars.json): 1 top-left, 2 top-right, 3 bottom-left, 4 bottom-right.
+const ROOMS = {
+  deploy:   { id:'deploy',   name:'Build & Deploy AI Apps', short:'Build & Deploy', color:'#a4efc2', x:1,  y:1,  w:11, h:7 },
+  software: { id:'software', name:'Software Fundamentals',  short:'Software',       color:'#9cc9ff', x:20, y:1,  w:11, h:7 },
+  agents:   { id:'agents',   name:'Using Coding Agents',    short:'Coding Agents',  color:'#ffd48a', x:1,  y:10, w:11, h:7 },
+  shape:    { id:'shape',    name:'Shaping the Build',      short:'Shaping',        color:'#c4b3ff', x:20, y:10, w:11, h:7 },
+};
+const ROOM_ORDER = ['shape','software','agents','deploy'];
+
+// Corridors follow the board's edges: 1-2, 2-4, 4-3, 3-1, 1-4.
+function rect(x0,x1,y0,y1){const c=[];for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)c.push([x,y]);return c;}
+const DIAG = [];
+for (let x = 12; x <= 19; x++) { const y = 7 + Math.round((x - 12) * 3 / 7); DIAG.push([x, y], [x, y + 1]); }
+const CORRIDORS = [
+  { id:'deploy-software', a:'deploy',   b:'software', cells: rect(12,19,3,5),  gate: rect(16,16,3,5) },
+  { id:'deploy-agents',   a:'deploy',   b:'agents',   cells: rect(5,7,8,9),    gate: rect(5,7,9,9) },
+  { id:'software-shape',  a:'software', b:'shape',    cells: rect(24,26,8,9),  gate: rect(24,26,8,8) },
+  { id:'agents-shape',    a:'agents',   b:'shape',    cells: rect(12,19,13,15),gate: rect(15,15,13,15) },
+  { id:'deploy-shape',    a:'deploy',   b:'shape',    cells: DIAG,             gate: DIAG.filter(([x]) => x === 15), fast:true },
+];
+// Prerequisite rules: a route out of a room opens after one good call in the upstream room.
+const GATE_RULES = {
+  'software-shape':  { open: s => s.good.shape > 0,    why: 'Locked: make one good call in Shaping the Build first. Scope comes before code.' },
+  'agents-shape':    { open: s => s.good.shape > 0,    why: 'Locked: make one good call in Shaping the Build first. An agent needs a spec.' },
+  'deploy-software': { open: s => s.good.software > 0, why: 'Locked: make one good call in Software Fundamentals first.' },
+  'deploy-agents':   { open: s => s.good.agents > 0,   why: 'Locked: make one good call in Using Coding Agents first.' },
+  'deploy-shape':    { open: s => s.hires.length >= 2, why: 'Fast track: opens once two strong hires are on your shortlist.' },
+};
+
+const SLOTS = {
+  deploy:   [[4,3],[9,3]],
+  software: [[23,3],[28,5]],
+  agents:   [[3,13],[8,15]],
+  shape:    [[23,15],[28,12]],
+};
+const DESK = [[2,6],[3,6]];
+const SPAWN = [25,13];
+
+const SCENARIOS = {
+  shape: [
+    { q:'Marketing wants the assistant to answer anything about AI on day one. What goes in the first release?',
+      strong:'Only questions our course materials can answer. I’d put it in front of ten real learners this week.',
+      weak:'Everything. A big launch gets attention, and we can narrow the scope later.',
+      sWhy:'A small, measurable first release you can test with users right away.',
+      wWhy:'Too broad to measure. Nobody could tell whether it worked.' },
+    { q:'You have one afternoon to find out where the assistant could mislead a learner. How do you spend it?',
+      strong:'Read 50 real learner questions and sort the bad answers by type.',
+      weak:'Get the team in a room and brainstorm everything that might go wrong.',
+      sWhy:'Error analysis on real data shows you what to fix first.',
+      wWhy:'A list of guesses. Real questions reveal different failures.' },
+    { q:'A stakeholder says “make it smarter.” How do you turn that into something buildable?',
+      strong:'Ask for three examples where it let them down, then write success criteria from those.',
+      weak:'Switch to the biggest model we can afford. Smarter model, smarter product.',
+      sWhy:'Concrete examples become a spec and an eval.',
+      wWhy:'A bigger model without a definition of “smarter” is just a bigger bill.' },
+  ],
+  software: [
+    { q:'The answer service times out under load at lunchtime. What’s your first move?',
+      strong:'Measure where the latency goes, then add caching and a timeout with a graceful fallback.',
+      weak:'Wrap every call in a retry loop until it succeeds.',
+      sWhy:'Measure first, then fix the real bottleneck without hiding failures.',
+      wWhy:'Unbounded retries pile more load onto a service that is already struggling.' },
+    { q:'A learner asks about a topic no lesson covers. What should the system do?',
+      strong:'Say it isn’t covered and point to the closest lesson, with a link.',
+      weak:'Let the model answer from general knowledge so nobody leaves empty-handed.',
+      sWhy:'Grounded and honest. The learner knows what the answer rests on.',
+      wWhy:'Confident, unsourced answers. Learners can’t tell which ones to trust.' },
+    { q:'Where should the model provider’s API key live?',
+      strong:'In a secrets manager or server-side environment variable, never in the repo, with a rotation plan.',
+      weak:'Hard-coded in the front end. It’s the fastest way to get a demo running.',
+      sWhy:'Basic security hygiene that keeps the key out of attackers’ hands.',
+      wWhy:'Anyone who opens dev tools can copy the key and run up the bill.' },
+  ],
+  agents: [
+    { q:'The coding agent wrote 40 test cases in a minute. What do you do before trusting them?',
+      strong:'Spot-check them against real learner questions and add the hard cases it missed.',
+      weak:'Run them. They all pass, so the suite is good.',
+      sWhy:'You verified the verifier before relying on it.',
+      wWhy:'Tests written to pass the agent’s own code prove nothing.' },
+    { q:'The agent’s patch makes the failing test pass. Looking closer, it deleted the test. Now what?',
+      strong:'Reject it, give the agent the design doc as context, and ask it to fix the code instead.',
+      weak:'Approve it. The build is green.',
+      sWhy:'The agent had the wrong goal, so you fixed the goal.',
+      wWhy:'It’s green because the check is gone. The bug ships.' },
+    { q:'How do you brief a coding agent on a new search feature?',
+      strong:'Goal, constraints, the relevant files, and how we’ll verify it’s done.',
+      weak:'One line: “add search.” It’s smart, it’ll figure it out.',
+      sWhy:'Clear context and a definition of done keep agents on track.',
+      wWhy:'Vague briefs produce confident, wrong code.' },
+  ],
+  deploy: [
+    { q:'Your evals say 82% of answers are correct. What happens next?',
+      strong:'Read the failing 18%, group them by cause, and fix the biggest group first.',
+      weak:'Tweak the prompt until the number goes up.',
+      sWhy:'A disciplined loop of evaluation and error analysis.',
+      wWhy:'Tuning to the score without knowing what’s broken.' },
+    { q:'The assistant is ready for real learners. How do you release it?',
+      strong:'One course, 5% of learners, and a rollback rule if wrong answers pass 2%.',
+      weak:'Turn it on for everyone and watch the support inbox.',
+      sWhy:'A small audience and a clear exit let you ship with confidence.',
+      wWhy:'If it misleads learners, all of them get it at once.' },
+    { q:'A new model version just came out. Do you swap it in?',
+      strong:'Run it on our eval set first and compare quality, latency and cost.',
+      weak:'Yes, right away. Newer is always better.',
+      sWhy:'Evidence before upgrades. New models regress in surprising ways.',
+      wWhy:'Unmeasured swaps can silently break what already worked.' },
+  ],
+};
+
+const BRIEFS = [
+  { id:'qa',    title:'Course Q&A Assistant', blurb:'Normal · needs 3 pillars', need:['shape','software','deploy'] },
+  { id:'agent', title:'Agentic Code Reviewer', blurb:'Normal · needs 3 pillars', need:['shape','agents','deploy'] },
+  { id:'team',  title:'Founding AI Team',      blurb:'Hard · needs all 4 pillars', need:['shape','software','agents','deploy'] },
+];
+
+const NAMES = ['Priya','Marcus','Ana','Kenji','Sofia','Dev','Leila','Tomás','Grace','Omar','Mei','Jonah','Amara','Lucas','Nia','Ravi'];
+const SKINS = ['#f1c7a4','#d9a07a','#a86b45','#7a4a2c','#e8b894','#5c3a24'];
+const HAIRS = ['#2a1d17','#5b3a22','#b8862f','#d9d4cc','#7a2e2e','#111111','#c26b3a'];
+const SHIRTS = ['#6d5bd0','#3b82c4','#2f9e74','#d07a3b','#c2456b','#4b5563','#0f766e','#9a6bd8'];
+const LOOKS = [
+  { skin:SKINS[0], hair:HAIRS[0], shirt:'#7c6ae6', style:'short' },
+  { skin:SKINS[2], hair:HAIRS[5], shirt:'#2f9e74', style:'long' },
+  { skin:SKINS[3], hair:HAIRS[5], shirt:'#d07a3b', style:'puff' },
+  { skin:SKINS[1], hair:HAIRS[2], shirt:'#3b82c4', style:'long' },
+  { skin:SKINS[4], hair:HAIRS[3], shirt:'#c2456b', style:'short' },
+  { skin:SKINS[5], hair:HAIRS[1], shirt:'#0f766e', style:'bun' },
+];
+
+/* ================= STATE ================= */
+const $ = s => document.querySelector(s);
+const canvas = $('#game'), ctx = canvas.getContext('2d');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let chosenLook = 0, chosenBrief = 0;
+let S = null;            // game state
+let grid = [];           // 'wall' | room id | corridor id
+const keysDown = new Set();
+
+function rnd(arr){return arr[Math.floor(Math.random()*arr.length)];}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+function buildGrid(){
+  grid = Array.from({length:COLS},()=>Array(ROWS).fill(null));
+  for (const r of Object.values(ROOMS)) for (let x=r.x;x<r.x+r.w;x++) for (let y=r.y;y<r.y+r.h;y++) grid[x][y] = r.id;
+  for (const c of CORRIDORS) for (const [x,y] of c.cells) grid[x][y] = 'c:' + c.id;
+}
+
+function newGame(){
+  const brief = BRIEFS[chosenBrief];
+  const names = shuffle(NAMES);
+  const candidates = [];
+  let n = 0;
+  for (const room of ROOM_ORDER){
+    const qs = shuffle(SCENARIOS[room]);
+    const firstStrong = Math.random() < 0.5;
+    const secondStrong = firstStrong ? Math.random() < 0.55 : true; // every room has at least one strong candidate
+    [firstStrong, secondStrong].forEach((strong, i) => {
+      const [x,y] = SLOTS[room][i];
+      candidates.push({
+        id: 'c'+n, name: names[n++], room, x, y, strong, sc: qs[i], decided: null,
+        look: { skin:rnd(SKINS), hair:rnd(HAIRS), shirt:rnd(SHIRTS), style:rnd(['short','long','puff','bun']) },
+        bob: Math.random()*6,
+      });
+    });
+  }
+  S = {
+    brief, candidates,
+    name: ($('#player-name').value || 'Manager').trim().slice(0,14) || 'Manager',
+    look: LOOKS[chosenLook],
+    px: SPAWN[0], py: SPAWN[1], tx: SPAWN[0], ty: SPAWN[1], fx: SPAWN[0], fy: SPAWN[1], prog: 1,
+    dir: 'down', walkT: 0, path: [], pendingTalk: null,
+    room: 'shape', clock: DAY_START, hearts: 3, good: {shape:0,software:0,agents:0,deploy:0},
+    goodCalls: 0, calls: 0, hires: [], over: false, won: false, mood: 'idle', moodT: 0,
+    bubble: null, floaters: [], opened: new Set(), started: true, talking: null,
+  };
+  for (const c of CORRIDORS) if (gateOpen(c)) S.opened.add(c.id);
+  renderHud();
+  setStatus('<strong>Your move.</strong> You start in <b>Shaping the Build</b>. Walk up to a candidate and press E (or click them).');
+}
+
+/* ================= RULES ================= */
+function gateOpen(c){ return !!S && GATE_RULES[c.id].open(S); }
+function gateAt(x,y){
+  for (const c of CORRIDORS) if (c.gate.some(([gx,gy]) => gx===x && gy===y)) return c;
+  return null;
+}
+function candidateAt(x,y){ return S.candidates.find(c => c.x===x && c.y===y); }
+function isDesk(x,y){ return DESK.some(([dx,dy]) => dx===x && dy===y); }
+function walkable(x,y){
+  if (x<0||y<0||x>=COLS||y>=ROWS) return false;
+  if (!grid[x][y]) return false;
+  if (candidateAt(x,y) || isDesk(x,y)) return false;
+  const g = gateAt(x,y); if (g && !gateOpen(g)) return false;
+  return true;
+}
+function roomOf(x,y){ const v = grid[x]?.[y]; return v && !v.startsWith('c:') ? v : null; }
+function minutesLeft(){ return DAY_END - S.clock; }
+function fmtClock(m){ const h=Math.floor(m/60), mm=m%60; const h12=((h+11)%12)+1; return `${h12}:${String(mm).padStart(2,'0')} ${h<12?'am':'pm'}`; }
+function hireFor(room){ return S.hires.find(h => h.room===room); }
+function missing(){ return S.brief.need.filter(r => !hireFor(r)); }
+function deadPillars(){
+  return S.brief.need.filter(r => !hireFor(r) && S.candidates.filter(c=>c.room===r).every(c=>c.decided));
+}
+
+/* ================= MOVEMENT ================= */
+const DIRS = { ArrowUp:[0,-1,'up'], KeyW:[0,-1,'up'], ArrowDown:[0,1,'down'], KeyS:[0,1,'down'],
+               ArrowLeft:[-1,0,'left'], KeyA:[-1,0,'left'], ArrowRight:[1,0,'right'], KeyD:[1,0,'right'] };
+
+function tryStep(dx,dy,dir){
+  S.dir = dir;
+  const nx = S.px+dx, ny = S.py+dy;
+  const g = gateAt(nx,ny);
+  if (g && !gateOpen(g)) { setStatus('🔒 ' + GATE_RULES[g.id].why); say('Locked.', 1.2); S.path = []; return false; }
+  if (!walkable(nx,ny)) {
+    const c = candidateAt(nx,ny); if (c) { openTalk(c); return false; }
+    if (isDesk(nx,ny)) { openDesk(); return false; }
+    return false;
+  }
+  const nr = roomOf(nx,ny);
+  if (nr && nr !== S.room && minutesLeft() < WALK) { setStatus('⏰ Not enough time left to cross to another room.'); S.path=[]; return false; }
+  S.fx = S.px; S.fy = S.py; S.px = nx; S.py = ny; S.prog = 0;
+  return true;
+}
+
+function arrive(){
+  const r = roomOf(S.px,S.py);
+  if (r && r !== S.room){
+    S.clock += WALK; S.room = r;
+    floater('-30m', '#9cc9ff');
+    setStatus(`Entered <b>${ROOMS[r].name}</b> (+30 min). ` + roomHint(r));
+    renderHud(); checkEnd();
+  }
+}
+function roomHint(r){
+  const left = S.candidates.filter(c=>c.room===r && !c.decided).length;
+  const need = S.brief.need.includes(r) ? (hireFor(r) ? 'Pillar already filled.' : 'Your brief needs a hire here.') : 'Not required by your brief, but a good call here still opens doors.';
+  const desk = r==='deploy' ? ' The <b>Offer desk</b> is in the bottom-left corner.' : '';
+  return `${need} ${left} candidate${left===1?'':'s'} waiting.${desk}`;
+}
+
+function bfs(tx,ty,goalAdjacent){
+  const key=(x,y)=>x+','+y, prev=new Map(), q=[[S.px,S.py]]; prev.set(key(S.px,S.py),null);
+  const isGoal=(x,y)=> goalAdjacent ? Math.abs(x-tx)+Math.abs(y-ty)===1 : (x===tx&&y===ty);
+  while(q.length){
+    const [x,y]=q.shift();
+    if (isGoal(x,y)){ const path=[]; let k=key(x,y); while(prev.get(k)){ path.unshift(k.split(',').map(Number)); k=prev.get(k);} return path; }
+    for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nx=x+dx, ny=y+dy, k=key(nx,ny);
+      if (!prev.has(k) && walkable(nx,ny)){ prev.set(k,key(x,y)); q.push([nx,ny]); }
+    }
+  }
+  return null;
+}
+
+/* ================= TALK ================= */
+const talkOverlay = $('#talk-overlay'), talkDialog = $('#talk-dialog');
+function esc(s){return s.replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));}
+
+function openTalk(c){
+  if (S.over || S.talking) return;
+  faceTo(c.x,c.y);
+  const room = ROOMS[c.room];
+  if (c.decided){
+    setStatus(`${c.name} already ${c.decided==='advance' ? 'advanced' : 'passed'}. ${c.decided==='advance' && c.strong ? 'They’re on your shortlist.' : ''}`);
+    return;
+  }
+  if (minutesLeft() < INTERVIEW){ setStatus('⏰ Not enough time for another interview. Head to the Offer desk in Build & Deploy.'); return; }
+  S.talking = c;
+  document.dispatchEvent(new CustomEvent('offer:open', { detail:{ sample:c.room, prompt:c.sc.q } }));
+  talkDialog.innerHTML = `
+    <h2 id="talk-h">Interview: ${esc(c.name)}</h2>
+    <span class="pillar-pill" style="background:${room.color}">${room.name}</span>
+    <div class="scenario"><p class="label">Scenario</p>${esc(c.sc.q)}</div>
+    <p class="label">${esc(c.name)} says</p>
+    <div class="quote" style="border-color:${room.color}">“${esc(c.strong ? c.sc.strong : c.sc.weak)}”</div>
+    <p class="sub">Interview takes 60 min. Advance strong answers, pass weak ones.</p>
+    <div class="choices">
+      <button class="btn primary" data-act="advance" type="button"><b>1 · Advance</b><br><small>Add to shortlist</small></button>
+      <button class="btn" data-act="pass" type="button"><b>2 · Pass</b><br><small>Not the right answer</small></button>
+    </div>`;
+  talkOverlay.hidden = false;
+  talkDialog.querySelector('[data-act="advance"]').focus();
+}
+
+function decide(act){
+  const c = S.talking; if (!c || c.decided) return;
+  c.decided = act;
+  S.clock += INTERVIEW; S.calls++;
+  const correct = (act==='advance') === c.strong;
+  const room = ROOMS[c.room];
+  const before = new Set(S.opened);
+  let verdict, detail;
+  if (correct){
+    S.good[c.room]++; S.goodCalls++;
+    if (act==='advance'){ S.hires.push({ room:c.room, name:c.name }); verdict = `Good call: ${c.name} is on your shortlist.`; }
+    else verdict = `Good call: passing on ${c.name}.`;
+    detail = c.strong ? c.sc.sWhy : c.sc.wWhy;
+    mood('pleased'); say(rnd(['Nice!','Good call!','Sharp.','Solid read.']), 1.8);
+  } else {
+    S.hearts--;
+    verdict = act==='advance' ? `Missed call: ${c.name}’s answer was weak.` : `Missed call: ${c.name} had a strong answer.`;
+    detail = (c.strong ? c.sc.sWhy : c.sc.wWhy);
+    mood('unimpressed'); say(rnd(['Hmm…','Oops.','Not great.']), 1.8);
+  }
+  document.dispatchEvent(new CustomEvent('offer:answer', { detail:{ sample:c.room, strong:correct, reaction:detail, turnsLeft:minutesLeft() } }));
+  for (const g of CORRIDORS) if (gateOpen(g)) S.opened.add(g.id);
+  const newly = [...S.opened].filter(id => !before.has(id)).map(id => { const g = CORRIDORS.find(x=>x.id===id); return `${ROOMS[g.a].short} ↔ ${ROOMS[g.b].short}${g.fast?' (fast track)':''}`; });
+  talkDialog.innerHTML = `
+    <h2 id="talk-h">${esc(c.name)} · ${room.name}</h2>
+    <p class="verdict ${correct?'good':'bad'}">${correct?'✓':'✗'} ${esc(verdict)}</p>
+    <p>${esc(detail)}</p>
+    ${newly.length ? `<p class="sub">🔓 Route unlocked: <b>${newly.join(', ')}</b></p>` : ''}
+    ${!correct ? `<p class="sub">−1 credibility.</p>` : ''}
+    <div class="choices"><button class="btn primary" data-act="close" type="button">Continue</button></div>`;
+  talkDialog.querySelector('[data-act="close"]').focus();
+  floater(correct ? '✓' : '✗', correct ? '#a4efc2' : '#ffb8ab');
+  renderHud();
+}
+
+function closeTalk(){
+  talkOverlay.hidden = true; S.talking = null;
+  canvas.focus();
+  if (!checkEnd()) {
+    const m = missing();
+    setStatus(m.length ? `Still needed: <b>${m.map(r=>ROOMS[r].short).join(', ')}</b>. ${fmtLeft()} left.` : '<strong>Shortlist complete!</strong> Head to the <b>Offer desk</b> in Build &amp; Deploy (top-left).');
+  }
+}
+
+function openDesk(){
+  if (S.over) return;
+  const m = missing();
+  if (m.length){ setStatus(`🗂️ Offer desk: you can’t make an offer yet. Missing a strong hire for <b>${m.map(r=>ROOMS[r].short).join(', ')}</b>.`); say('Not yet…',1.5); return; }
+  S.won = true; endGame(true, 'Offer accepted!');
+}
+
+function fmtLeft(){ const m=minutesLeft(); return `${Math.floor(m/60)}h${m%60?` ${m%60}m`:''}`; }
+
+function checkEnd(){
+  if (S.over) return true;
+  if (S.hearts <= 0) return endGame(false, 'Your hiring committee lost confidence in your judgment.');
+  const dead = deadPillars();
+  if (dead.length) return endGame(false, `No strong candidates left for ${dead.map(r=>ROOMS[r].name).join(', ')}.`);
+  const m = missing();
+  if (m.length && minutesLeft() < INTERVIEW) return endGame(false, 'The day ran out before your shortlist was complete.');
+  if (!m.length && S.room !== 'deploy' && minutesLeft() < WALK) return endGame(false, 'Your shortlist was ready, but the day ended before you reached the Offer desk.');
+  return false;
+}
+
+function endGame(win, why){
+  S.over = true; S.path = [];
+  mood(win ? 'celebrating' : 'sorry');
+  document.dispatchEvent(new CustomEvent('offer:end', { detail:{ tier: win ? 'offer' : 'declined', role:S.brief.title } }));
+  const acc = S.calls ? Math.round(100*S.goodCalls/S.calls) : 0;
+  let rank = 'Declined';
+  if (win) rank = (S.hearts===3 && minutesLeft()>=60) ? 'Head of Talent 🌟' : (S.hearts>=2 ? 'Hiring Lead' : 'Hiring Manager');
+  talkDialog.innerHTML = `
+    <h2 id="talk-h">${win ? '🎉 ' : ''}${esc(why)}</h2>
+    <p>${win ? `You hired a team for <b>${esc(S.brief.title)}</b>: ${S.hires.filter(h=>S.brief.need.includes(h.room)).map(h=>`${esc(h.name)} (${ROOMS[h.room].short})`).join(', ')}.` : `The <b>${esc(S.brief.title)}</b> role stays open for now.`}</p>
+    <div class="scenario">
+      <b>Rank:</b> ${rank}<br>
+      <b>Good calls:</b> ${S.goodCalls} of ${S.calls} (${acc}%)<br>
+      <b>Credibility left:</b> ${'♥'.repeat(S.hearts)}${'♡'.repeat(3-S.hearts)}<br>
+      <b>Clock:</b> ${fmtClock(S.clock)}${win ? ` (${fmtLeft()} to spare)` : ''}
+    </div>
+    <div class="choices">
+      <button class="btn primary" data-act="again" type="button">Play again</button>
+      <button class="btn" data-act="menu" type="button">Change avatar / brief</button>
+    </div>`;
+  talkOverlay.hidden = false;
+  talkDialog.querySelector('[data-act="again"]').focus();
+  setStatus(win ? `<strong>You win!</strong> ${esc(why)}` : `<strong>Game over.</strong> ${esc(why)}`);
+  renderHud();
+  return true;
+}
+
+/* ================= HUD ================= */
+function setStatus(html){ $('#status').innerHTML = html; }
+function renderHud(){
+  if (!S) return;
+  $('#brief-title').textContent = `${S.brief.title}  ·  ${S.name}`;
+  const dead = deadPillars();
+  $('#reqs').innerHTML = S.brief.need.map(r => {
+    const h = hireFor(r), d = dead.includes(r);
+    return `<span class="req ${h?'done':''} ${d?'dead':''}"><i style="background:${ROOMS[r].color}"></i>${ROOMS[r].short}${h?` ✓ ${esc(h.name)}`:d?' ✗':''}</span>`;
+  }).join('');
+  const extra = S.hires.filter(h => !S.brief.need.includes(h.room));
+  $('#shortlist').innerHTML = extra.length ? `<span class="sub">Bonus shortlist:</span>` + extra.map(h=>`<span>${esc(h.name)} · ${ROOMS[h.room].short}</span>`).join('') : '';
+  $('#clock').textContent = fmtClock(S.clock);
+  $('#clock-left').textContent = `${fmtLeft()} left · interview 60m · walk 30m`;
+  $('#hearts').textContent = '♥'.repeat(Math.max(0,S.hearts)) + '♡'.repeat(3-Math.max(0,S.hearts));
+  $('#hearts').style.color = S.hearts>=2 ? '#ffb8ab' : '#ff7b6b';
+  $('#calls').textContent = `${S.goodCalls} good call${S.goodCalls===1?'':'s'} of ${S.calls}`;
+}
+
+/* ================= DRAWING ================= */
+function mood(m){ S.mood = m; S.moodT = 2.5; }
+function say(text, t){ S.bubble = { text, t }; }
+function floater(text, color){ S.floaters.push({ text, color, x:S.px, y:S.py, t:1.2 }); }
+function faceTo(x,y){ const dx=x-S.px, dy=y-S.py; S.dir = Math.abs(dx)>Math.abs(dy) ? (dx>0?'right':'left') : (dy>0?'down':'up'); }
+
+function drawPerson(g, cx, cy, look, dir, phase, s=1, face='idle'){
+  // cx,cy = feet center
+  g.save(); g.translate(cx, cy); g.scale(s, s);
+  const step = Math.sin(phase) * 3;
+  // shadow
+  g.fillStyle='rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(0,0,9,3.5,0,0,Math.PI*2); g.fill();
+  // legs
+  g.fillStyle='#2b2d3a';
+  g.fillRect(-5, -9 + (step>0?-1:0), 4, 9 - Math.max(0,step)*0.4);
+  g.fillRect(1, -9 + (step<0?-1:0), 4, 9 - Math.max(0,-step)*0.4);
+  // body
+  g.fillStyle=look.shirt; roundRect(g,-8,-22,16,15,5); g.fill();
+  // arms
+  g.fillStyle=look.shirt; g.fillRect(-10,-20 - step*0.3,3,10); g.fillRect(7,-20 + step*0.3,3,10);
+  g.fillStyle=look.skin; g.fillRect(-10,-11 - step*0.3,3,3); g.fillRect(7,-11 + step*0.3,3,3);
+  // head
+  const hy = -31;
+  if (look.style==='long'){ g.fillStyle=look.hair; roundRect(g,-9,hy-8,18,20,7); g.fill(); }
+  g.fillStyle=look.skin; g.beginPath(); g.arc(0,hy,8,0,Math.PI*2); g.fill();
+  g.fillStyle=look.hair;
+  if (look.style==='puff'){ g.beginPath(); g.arc(0,hy-4,10,Math.PI,0); g.fill(); g.beginPath(); g.arc(-7,hy-3,4,0,Math.PI*2); g.arc(7,hy-3,4,0,Math.PI*2); g.fill(); }
+  else if (look.style==='bun'){ g.beginPath(); g.arc(0,hy-2,8.5,Math.PI,0); g.fill(); g.beginPath(); g.arc(0,hy-11,4,0,Math.PI*2); g.fill(); }
+  else { g.beginPath(); g.arc(0,hy-2,8.5,Math.PI*1.02,Math.PI*1.98); g.fill(); g.fillRect(-8.5,hy-3,17,2.5); }
+  // face
+  if (dir!=='up'){
+    const ex = dir==='left'?-2.5:dir==='right'?2.5:0;
+    g.fillStyle='#1b1b22';
+    if (dir==='down'){ g.fillRect(-3.5+ex,hy,2,2.2); g.fillRect(1.5+ex,hy,2,2.2); }
+    else g.fillRect(-1+ex*1.4,hy,2,2.2);
+    g.strokeStyle='#1b1b22'; g.lineWidth=1.2; g.beginPath();
+    const mx = ex*1.2;
+    if (face==='pleased'||face==='celebrating') g.arc(mx,hy+3.2,2.6,0.1*Math.PI,0.9*Math.PI);
+    else if (face==='unimpressed'||face==='sorry') g.arc(mx,hy+6.4,2.4,1.15*Math.PI,1.85*Math.PI);
+    else { g.moveTo(mx-1.8,hy+4.6); g.lineTo(mx+1.8,hy+4.6); }
+    g.stroke();
+  } else { g.fillStyle=look.hair; g.beginPath(); g.arc(0,hy,8.5,0,Math.PI*2); g.fill(); }
+  g.restore();
+}
+function roundRect(g,x,y,w,h,r){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
+function hexA(hex,a){ const n=parseInt(hex.slice(1),16); return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`; }
+
+function drawBubble(g, x, y, text, color='#f6f4ff'){
+  g.font='600 13px system-ui, sans-serif';
+  const w = g.measureText(text).width + 14;
+  g.fillStyle='rgba(23,24,30,.95)'; g.strokeStyle=color; g.lineWidth=1.5;
+  roundRect(g, x-w/2, y-24, w, 22, 8); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(x-4,y-2); g.lineTo(x,y+4); g.lineTo(x+4,y-2); g.fillStyle='rgba(23,24,30,.95)'; g.fill();
+  g.fillStyle=color; g.textAlign='center'; g.textBaseline='middle'; g.fillText(text, x, y-13);
+}
+
+let time = 0;
+function draw(){
+  const g = ctx;
+  g.setTransform(canvas.width/960,0,0,canvas.height/540,0,0);
+  g.fillStyle='#0b0c10'; g.fillRect(0,0,960,540);
+  // faint blueprint grid
+  g.strokeStyle='rgba(255,255,255,.025)'; g.lineWidth=1;
+  for(let x=0;x<=COLS;x++){g.beginPath();g.moveTo(x*TILE,0);g.lineTo(x*TILE,540);g.stroke();}
+  for(let y=0;y<=ROWS;y++){g.beginPath();g.moveTo(0,y*TILE);g.lineTo(960,y*TILE);g.stroke();}
+
+  // corridors
+  for (const c of CORRIDORS){
+    const open = gateOpen(c);
+    for (const [x,y] of c.cells){
+      g.fillStyle = open ? '#2c2d3a' : '#18191f'; g.fillRect(x*TILE,y*TILE,TILE,TILE);
+    }
+    // gates
+    for (const [x,y] of c.gate){
+      if (open){ g.fillStyle='rgba(164,239,194,.10)'; g.fillRect(x*TILE,y*TILE,TILE,TILE); }
+      else {
+        g.fillStyle='#2a1c1c'; g.fillRect(x*TILE,y*TILE,TILE,TILE);
+        g.strokeStyle='#ffb8ab'; g.lineWidth=2; g.setLineDash([5,4]);
+        g.strokeRect(x*TILE+3,y*TILE+3,TILE-6,TILE-6); g.setLineDash([]);
+      }
+    }
+    // lock icon in gate center
+    const gx = c.gate.reduce((a,[x])=>a+x,0)/c.gate.length, gy = c.gate.reduce((a,[,y])=>a+y,0)/c.gate.length;
+    const cx = gx*TILE+TILE/2, cy = gy*TILE+TILE/2;
+    if (!open){ drawLock(g,cx,cy); }
+    if (c.fast){ g.fillStyle = open ? '#a4efc2' : '#8a8898'; g.font='600 10px system-ui'; g.textAlign='center'; g.fillText('FAST TRACK', cx, cy - (open? 0 : 22)); }
+  }
+
+  // rooms
+  for (const r of Object.values(ROOMS)){
+    const X=r.x*TILE, Y=r.y*TILE, W=r.w*TILE, H=r.h*TILE;
+    g.fillStyle = hexA(r.color, S && S.room===r.id ? .16 : .09); g.fillRect(X,Y,W,H);
+    // floor tiles
+    g.strokeStyle = hexA(r.color,.07);
+    for (let x=r.x;x<r.x+r.w;x++) for (let y=r.y;y<r.y+r.h;y++) g.strokeRect(x*TILE+.5,y*TILE+.5,TILE-1,TILE-1);
+    g.strokeStyle = hexA(r.color,.75); g.lineWidth=2; g.strokeRect(X+1,Y+1,W-2,H-2);
+    // label
+    g.fillStyle = r.color; g.font='700 13px system-ui'; g.textAlign='left'; g.textBaseline='top';
+    const needed = S && S.brief.need.includes(r.id);
+    const filled = S && hireFor(r.id);
+    g.fillText(r.name.toUpperCase(), X+8, Y+6);
+    g.font='11px system-ui'; g.fillStyle = filled ? '#a4efc2' : needed ? '#f6f4ff' : '#8a8898';
+    g.fillText(filled ? `✓ filled by ${filled.name}` : needed ? 'brief needs a hire here' : 'optional for this brief', X+8, Y+22);
+  }
+  // offer desk
+  const [d0] = DESK;
+  g.fillStyle='#6b4f2a'; roundRect(g, d0[0]*TILE+2, d0[1]*TILE+6, TILE*2-4, TILE-10, 5); g.fill();
+  g.fillStyle='#8b6a3d'; g.fillRect(d0[0]*TILE+4, d0[1]*TILE+7, TILE*2-8, 5);
+  g.fillStyle='#f6f4ff'; g.fillRect(d0[0]*TILE+22, d0[1]*TILE+9, 14, 10);
+  g.fillStyle='#a4efc2'; g.font='700 10px system-ui'; g.textAlign='center'; g.textBaseline='bottom';
+  g.fillText('OFFER DESK', d0[0]*TILE+TILE, d0[1]*TILE+4);
+  if (S && !missing().length && !S.over){ g.strokeStyle='#a4efc2'; g.lineWidth=2; g.globalAlpha=.5+.5*Math.sin(time*4); roundRect(g,d0[0]*TILE-2,d0[1]*TILE+2,TILE*2+4,TILE-2,7); g.stroke(); g.globalAlpha=1; }
+
+  if (!S) return;
+
+  // candidates + player, sorted by y
+  const actors = S.candidates.map(c => ({ y:c.y, draw:() => {
+    const cx=c.x*TILE+TILE/2, cy=c.y*TILE+TILE-3;
+    const bob = reduceMotion ? 0 : Math.sin(time*2+c.bob)*0.8;
+    const f = c.decided ? ((c.decided==='advance')===c.strong ? (c.decided==='advance'?'pleased':'idle') : 'unimpressed') : 'idle';
+    g.globalAlpha = c.decided==='pass' ? .45 : 1;
+    drawPerson(g, cx, cy+bob, c.look, faceDirTo(c), 0, 1, f);
+    g.globalAlpha = 1;
+    g.font='600 11px system-ui'; g.textAlign='center'; g.textBaseline='top';
+    g.fillStyle = c.decided==='pass' ? '#77768a' : '#f6f4ff'; g.fillText(c.name, cx, cy+2);
+    if (!c.decided){ const by = cy-48 + (reduceMotion?0:Math.sin(time*3+c.bob)*2); g.fillStyle='#ffd48a'; g.beginPath(); g.arc(cx,by,8,0,Math.PI*2); g.fill(); g.fillStyle='#1b1b22'; g.font='800 12px system-ui'; g.textBaseline='middle'; g.fillText('?',cx,by+1); }
+    else { const ok = (c.decided==='advance')===c.strong; g.font='800 14px system-ui'; g.textBaseline='middle'; g.fillStyle= c.decided==='advance' && c.strong ? '#a4efc2' : ok ? '#8a8898' : '#ffb8ab'; g.fillText(c.decided==='advance' && c.strong ? '★' : ok ? '—' : '✗', cx, cy-46); }
+  }}));
+  const t = easeStep(S.prog);
+  const ppx = (S.fx + (S.px - S.fx)*t)*TILE + TILE/2, ppy = (S.fy + (S.py - S.fy)*t)*TILE + TILE - 3;
+  actors.push({ y: S.fy + (S.py-S.fy)*t + .01, draw:() => {
+    // highlight ring
+    g.strokeStyle='rgba(196,179,255,.7)'; g.lineWidth=2; g.beginPath(); g.ellipse(ppx,ppy,13,5,0,0,Math.PI*2); g.stroke();
+    let hop = 0; if (S.mood==='celebrating' && !reduceMotion) hop = -Math.abs(Math.sin(time*8))*6;
+    drawPerson(g, ppx, ppy+hop, S.look, S.dir, S.prog<1 ? S.walkT : 0, 1.1, S.mood);
+    g.font='700 11px system-ui'; g.textAlign='center'; g.textBaseline='top'; g.fillStyle='#c4b3ff'; g.fillText(S.name, ppx, ppy+3);
+    if (S.bubble) drawBubble(g, ppx, ppy-44, S.bubble.text, S.mood==='unimpressed'||S.mood==='sorry' ? '#ffb8ab' : S.mood==='pleased'||S.mood==='celebrating' ? '#a4efc2' : '#f6f4ff');
+  }});
+  actors.sort((a,b)=>a.y-b.y).forEach(a=>a.draw());
+
+  // "press E" hint
+  const near = adjacentInteractable();
+  if (near && !S.over && !S.talking && S.prog>=1 && !S.bubble){
+    const label = near.kind==='desk' ? 'E · Make the offer' : near.c.decided ? `${near.c.name}: done` : `E · Interview ${near.c.name}`;
+    drawBubble(g, ppx, ppy-44, label, '#ffd48a');
+  }
+  // floaters
+  for (const f of S.floaters){ g.globalAlpha=Math.max(0,f.t/1.2); g.fillStyle=f.color; g.font='800 16px system-ui'; g.textAlign='center'; g.fillText(f.text, f.x*TILE+TILE/2+18, f.y*TILE - (1.2-f.t)*30); g.globalAlpha=1; }
+}
+function drawLock(g,cx,cy){
+  g.fillStyle='#ffb8ab'; roundRect(g,cx-6,cy-2,12,9,2); g.fill();
+  g.strokeStyle='#ffb8ab'; g.lineWidth=2; g.beginPath(); g.arc(cx,cy-3,4,Math.PI,0); g.stroke();
+}
+function faceDirTo(c){ const dx=S.px-c.x, dy=S.py-c.y; if (Math.abs(dx)+Math.abs(dy)>4) return 'down'; return Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'); }
+function easeStep(p){ return p>=1?1:p; }
+
+function adjacentInteractable(){
+  for (const [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]]){
+    const x=S.px+dx, y=S.py+dy;
+    const c = candidateAt(x,y); if (c) return { kind:'cand', c };
+    if (isDesk(x,y)) return { kind:'desk' };
+  }
+  return null;
+}
+function interact(){
+  if (!S || S.over || S.talking || S.prog<1) return;
+  const near = adjacentInteractable();
+  if (!near) { setStatus('Walk next to a candidate (the <b style="color:#ffd48a">?</b> marks) and press E.'); return; }
+  if (near.kind==='desk') openDesk(); else openTalk(near.c);
+}
+
+/* ================= LOOP ================= */
+let last = performance.now();
+function loop(now){
+  const dt = Math.min(.05, (now-last)/1000); last = now; time += dt;
+  if (S && !S.over && !S.talking){
+    if (S.prog < 1){
+      S.prog = Math.min(1, S.prog + dt*7.5); S.walkT += dt*16;
+      if (S.prog >= 1) { arrive(); }
+    }
+    if (S.prog >= 1 && !S.over){
+      // held keys win over click path
+      let moved = false;
+      for (const k of keysDown){ const d = DIRS[k]; if (d){ S.path=[]; S.pendingTalk=null; moved = tryStep(d[0],d[1],d[2]); break; } }
+      if (!moved && S.path.length){
+        const [nx,ny] = S.path.shift();
+        const ok = tryStep(nx-S.px, ny-S.py, nx>S.px?'right':nx<S.px?'left':ny>S.py?'down':'up');
+        if (!ok) { S.path=[]; S.pendingTalk=null; }
+      } else if (!moved && S.pendingTalk){
+        const p = S.pendingTalk; S.pendingTalk=null;
+        if (p==='desk') { faceTo(DESK[0][0],DESK[0][1]); openDesk(); } else openTalk(p);
+      }
+    }
+  }
+  if (S){
+    if (S.moodT>0){ S.moodT-=dt; if (S.moodT<=0 && !S.over) S.mood='idle'; }
+    if (S.bubble){ S.bubble.t-=dt; if (S.bubble.t<=0) S.bubble=null; }
+    S.floaters = S.floaters.filter(f => (f.t-=dt) > 0);
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+
+/* ================= INPUT ================= */
+addEventListener('keydown', e => {
+  if (!S || $('#start-overlay').hidden === false) return;
+  if (S.talking){
+    if (e.key==='1') { e.preventDefault(); const b=talkDialog.querySelector('[data-act="advance"]'); b && b.click(); }
+    if (e.key==='2') { e.preventDefault(); const b=talkDialog.querySelector('[data-act="pass"]'); b && b.click(); }
+    if (e.key==='Escape' && talkDialog.querySelector('[data-act="advance"]')) { talkOverlay.hidden=true; S.talking=null; setStatus('You stepped away. The interview hasn’t started; no time spent.'); }
+    return;
+  }
+  if (S.over) return;
+  if (DIRS[e.code]) { e.preventDefault(); keysDown.add(e.code); }
+  if (e.code==='KeyE' || e.code==='Space' || e.code==='Enter') { e.preventDefault(); interact(); }
+});
+addEventListener('keyup', e => keysDown.delete(e.code));
+addEventListener('blur', () => keysDown.clear());
+
+canvas.addEventListener('pointerdown', e => {
+  if (!S || S.over || S.talking) return;
+  const r = canvas.getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left) / r.width * COLS), y = Math.floor((e.clientY - r.top) / r.height * ROWS);
+  // clicking a candidate's head area counts too
+  let c = candidateAt(x,y) || candidateAt(x,y+1);
+  const desk = isDesk(x,y);
+  if (c || desk){
+    const tx = c ? c.x : DESK[0][0], ty = c ? c.y : DESK[0][1];
+    if (Math.abs(S.px-tx)+Math.abs(S.py-ty)===1 || (desk && DESK.some(([a,b])=>Math.abs(S.px-a)+Math.abs(S.py-b)===1))) { if (c) openTalk(c); else openDesk(); return; }
+    let path = c ? bfs(tx,ty,true) : (bfs(DESK[0][0],DESK[0][1],true) || bfs(DESK[1][0],DESK[1][1],true));
+    if (!path) { setStatus(lockedReasonTo(roomOf(tx,ty))); return; }
+    S.path = path; S.pendingTalk = c || 'desk'; return;
+  }
+  const g = gateAt(x,y);
+  if (g && !gateOpen(g)) { setStatus('🔒 ' + GATE_RULES[g.id].why); return; }
+  if (!walkable(x,y)) return;
+  const path = bfs(x,y,false);
+  if (!path) { setStatus(lockedReasonTo(roomOf(x,y)) ); return; }
+  S.path = path; S.pendingTalk = null;
+});
+function lockedReasonTo(room){
+  const reasons = CORRIDORS.filter(c => !gateOpen(c)).map(c => GATE_RULES[c.id].why);
+  return '🔒 You can’t reach ' + (room ? `<b>${ROOMS[room].name}</b>` : 'that spot') + ' yet. ' + (reasons[0] || '');
+}
+
+talkDialog.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act;
+  if (a==='advance' || a==='pass') decide(a);
+  else if (a==='close') closeTalk();
+  else if (a==='again') { talkOverlay.hidden = true; newGame(); }
+  else if (a==='menu') { talkOverlay.hidden = true; S = null; showStart(); }
+});
+
+/* ================= START SCREEN ================= */
+function showStart(){
+  $('#start-overlay').hidden = false;
+  const looks = $('#looks'); looks.innerHTML='';
+  LOOKS.forEach((lk,i) => {
+    const b = document.createElement('button'); b.type='button'; b.className='look'; b.setAttribute('aria-pressed', i===chosenLook); b.setAttribute('aria-label', `Avatar ${i+1}`);
+    const cv = document.createElement('canvas'); cv.width=128; cv.height=128; b.appendChild(cv);
+    const g = cv.getContext('2d'); g.scale(2,2); drawPerson(g, 32, 58, lk, 'down', 0, 1.25, 'pleased');
+    b.onclick = () => { chosenLook=i; [...looks.children].forEach((x,j)=>x.setAttribute('aria-pressed', j===i)); };
+    looks.appendChild(b);
+  });
+  const briefs = $('#briefs'); briefs.innerHTML='';
+  BRIEFS.forEach((br,i) => {
+    const b = document.createElement('button'); b.type='button'; b.className='brief'; b.setAttribute('aria-pressed', i===chosenBrief);
+    b.innerHTML = `<b>${br.title}</b><small>${br.blurb}: ${br.need.map(r=>ROOMS[r].short).join(' · ')}</small>`;
+    b.onclick = () => { chosenBrief=i; [...briefs.children].forEach((x,j)=>x.setAttribute('aria-pressed', j===i)); };
+    briefs.appendChild(b);
+  });
+  $('#start-btn').focus();
+  setStatus('Pick an avatar and a hiring brief, then start the day.');
+}
+$('#start-btn').onclick = () => { $('#start-overlay').hidden = true; newGame(); canvas.setAttribute('tabindex','0'); canvas.focus(); };
+$('#restart').onclick = () => { talkOverlay.hidden = true; if ($('#start-overlay').hidden) newGame(); };
+
+function fitCanvas(){
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = 960*dpr; canvas.height = 540*dpr;
+}
+fitCanvas();
+buildGrid();
+showStart();
+requestAnimationFrame(loop);
+
+// Test hook (harmless in play): window.__hf exposes state for automated checks.
+window.__hf = { get state(){ return S; }, walkable, gateOpen, CORRIDORS, ROOMS };
+</script>
+</body>
+</html>
