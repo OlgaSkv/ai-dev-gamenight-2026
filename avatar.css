@@ -1,0 +1,32 @@
+/* Hiring-manager avatar. This face is a placeholder; replace it freely.
+   avatar.js sets data-mood on .avatar: idle, thinking, pleased, unimpressed, locked, celebrating, sorry. */
+.avatar { --avatar-color: var(--accent); flex: 0 0 56px; width: 56px; height: 56px; }
+.avatar-face { position: relative; display: block; width: 100%; height: 100%; border: 2px solid var(--avatar-color); border-radius: 50%; background: #23242e; transition: border-color .25s; }
+.avatar-eye { position: absolute; top: 19px; width: 6px; height: 6px; border-radius: 50%; background: var(--avatar-color); transition: background-color .25s; }
+.avatar-eye:nth-child(1) { left: 15px; }
+.avatar-eye:nth-child(2) { right: 15px; }
+.avatar-mouth { position: absolute; top: 31px; left: 17px; right: 17px; height: 9px; border-bottom: 3px solid var(--avatar-color); border-radius: 0 0 14px 14px; transition: border-color .25s; }
+
+.avatar[data-mood="thinking"] .avatar-mouth,
+.avatar[data-mood="unimpressed"] .avatar-mouth,
+.avatar[data-mood="locked"] .avatar-mouth { top: 28px; left: 20px; right: 20px; border-radius: 0; }
+.avatar[data-mood="sorry"] .avatar-mouth { top: 35px; border-top: 3px solid var(--avatar-color); border-bottom: 0; border-radius: 14px 14px 0 0; }
+
+.avatar[data-mood="pleased"], .avatar[data-mood="celebrating"] { --avatar-color: var(--earned); }
+.avatar[data-mood="unimpressed"] { --avatar-color: var(--weak); }
+.avatar[data-mood="sorry"] { --avatar-color: var(--missed); }
+.avatar[data-mood="celebrating"] .avatar-face { animation: avatar-bounce .6s ease-in-out 3; }
+.avatar[data-mood="locked"] .avatar-face { animation: avatar-shake .35s ease-in-out; }
+
+@keyframes avatar-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+@keyframes avatar-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .avatar-face { animation: none !important; }
+}
