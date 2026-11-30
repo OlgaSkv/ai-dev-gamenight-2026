@@ -125,7 +125,7 @@ footer a{color:var(--accent)}
           <li><b>Interview</b>: walk up to a candidate and press <kbd>E</kbd>, or click them. Read their answer, then <b>Advance</b> or <b>Pass</b>.</li>
           <li><b>Doors are skill prerequisites</b>: make one good call in a room to unlock the routes leading out of it.</li>
           <li>Interviews cost 60 min, crossing to another room costs 30 min. A bad call costs a heart.</li>
-          <li>Fill every required pillar with a strong hire, then make the offer at the <b>Offer desk</b> in Build &amp; Deploy before 4:00 pm.</li>
+          <li>Fill every required pillar with a strong hire, then make the offer at the <b>Offer desk</b> in Build &amp; Deploy before the day ends at 4:00 pm (6:00 pm on the hard brief).</li>
         </ul>
         <div class="choices"><button class="btn primary" id="start-btn" type="button">Start the hiring day →</button></div>
       </div>
@@ -262,7 +262,8 @@ const SCENARIOS = {
 const BRIEFS = [
   { id:'qa',    title:'Course Q&A Assistant', blurb:'Normal · needs 3 pillars', need:['shape','software','deploy'] },
   { id:'agent', title:'Agentic Code Reviewer', blurb:'Normal · needs 3 pillars', need:['shape','agents','deploy'] },
-  { id:'team',  title:'Founding AI Team',      blurb:'Hard · needs all 4 pillars', need:['shape','software','agents','deploy'] },
+  // Four rooms need more walking and interviews than a seven-hour day allows, so this brief runs until 6:00 pm.
+  { id:'team',  title:'Founding AI Team',      blurb:'Hard · day ends 6:00 pm · needs all 4 pillars', need:['shape','software','agents','deploy'], dayEnd: 18 * 60 },
 ];
 
 const NAMES = ['Priya','Marcus','Ana','Kenji','Sofia','Dev','Leila','Tomás','Grace','Omar','Mei','Jonah','Amara','Lucas','Nia','Ravi'];
@@ -345,7 +346,7 @@ function walkable(x,y){
   return true;
 }
 function roomOf(x,y){ const v = grid[x]?.[y]; return v && !v.startsWith('c:') ? v : null; }
-function minutesLeft(){ return DAY_END - S.clock; }
+function minutesLeft(){ return (S.brief.dayEnd ?? DAY_END) - S.clock; }
 function fmtClock(m){ const h=Math.floor(m/60), mm=m%60; const h12=((h+11)%12)+1; return `${h12}:${String(mm).padStart(2,'0')} ${h<12?'am':'pm'}`; }
 function hireFor(room){ return S.hires.find(h => h.room===room); }
 function missing(){ return S.brief.need.filter(r => !hireFor(r)); }
@@ -628,7 +629,7 @@ function draw(){
     const gx = c.gate.reduce((a,[x])=>a+x,0)/c.gate.length, gy = c.gate.reduce((a,[,y])=>a+y,0)/c.gate.length;
     const cx = gx*TILE+TILE/2, cy = gy*TILE+TILE/2;
     if (!open){ drawLock(g,cx,cy); }
-    if (c.fast){ g.fillStyle = open ? '#a4efc2' : '#8a8898'; g.font='600 10px system-ui'; g.textAlign='center'; g.fillText('FAST TRACK', cx, cy - (open? 0 : 22)); }
+    if (c.fast){ g.fillStyle = open ? '#a4efc2' : '#8a8898'; g.font='600 10px system-ui'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('FAST TRACK', cx, cy - (open? 0 : 40)); }
   }
 
   // rooms
